@@ -1,26 +1,24 @@
-// Chart + recording, or a feedpak, in; a .mka out. The server splits the audio
-// (server.py). The rest is the Jammy Band player's own code, in lib/.
-import { demux, sniff, tagsOf } from "./lib/audio-in.js";
+// Chart + recording, or a feedpak, in; a .mka out. The same page runs in two
+// places: MKA Maker on someone's computer, where a server splits the audio
+// (local-engine.js), and jammyband.com/maker, where the browser does it
+// (browser-engine.js). The rest is the Jammy Band player's own code, in lib/.
+import { sniff, tagsOf } from "./lib/audio-in.js";
 import { isFeedpak, readFeedpak } from "./lib/feedpak.js";
 import { chartOf, findTiming, packageSong, stem } from "./lib/make.js";
-import { STEMS, SongError, parse } from "./lib/mka.js";
+import { SongError, parse } from "./lib/mka.js";
 import { writeMka } from "./lib/mka-write.js";
 
+const hosted = Boolean(document.querySelector('meta[name="split"]'));
+const engine = await import(hosted ? "./browser-engine.js" : "./local-engine.js");
+const { Refused } = engine;
+
 const $ = (id) => document.getElementById(id);
-let chart = null, audio = null, turn = 0, job = null, result = null, info = { canSplit: false };
+let chart = null, audio = null, turn = 0, result = null;
 
-class Refused extends Error {}
-const api = async (path, options) => {
-  let res;
-  try { res = await fetch(`api/${path}`, options); } catch { throw new Refused("MKA Maker has stopped. Start it again, then reload this page."); }
-  if (!res.ok) throw new Refused((await res.json().catch(() => ({}))).error || "Something went wrong.");
-  return res;
-};
-
-api("info").then((r) => r.json()).then((i) => {
-  info = i;
-  $("device").textContent = i.canSplit ? `Splitting recordings with: ${i.device}` : "Demucs isn't installed, so recordings can't be split into parts.";
-}).catch((e) => fail(e));
+engine.about().then(({ text, blocked }) => {
+  $("about").textContent = text;
+  if (blocked) { $("drop").hidden = true; fail(new Refused(blocked)); }
+}).catch(fail);
 
 // --- choosing files ------------------------------------------------------------
 
@@ -56,7 +54,7 @@ addEventListener("drop", (e) => { e.preventDefault(); $("drop").classList.remove
 function step(title, note = "", done = 0) {
   $("working").querySelector("h2").textContent = title;
   $("working").querySelector("p").textContent = note;
-  $("working").querySelector("i").style.width = `${Math.round(done * 100)}%`;
+  $("bar").value = done;
 }
 
 function show(which) { for (const id of ["drop", "working", "done"]) $(id).hidden = id !== which; }
@@ -87,35 +85,12 @@ function fail(e) {
   $("error").hidden = false;
 }
 
-/** Sends [[stem or "mix", bytes]]; resolves to {tracks, bass, other}. */
-async function split(files, check) {
-  const parts = files.map(([name, b]) => `${name}:${b.length}`).join(",");
-  const { id } = await (await api(`jobs?parts=${parts}`, { method: "POST", body: new Blob(files.map((f) => f[1])) })).json();
-  job = id;
-  try {
-    for (;;) {
-      await new Promise((r) => { setTimeout(r, 500); });
-      check();
-      const s = await (await api(`jobs/${id}`)).json();
-      if (s.state === "failed") throw new Refused(s.error);
-      if (s.state === "done") break;
-      if (files[0][0] !== "mix") step("Packing the parts…", "", 0.5);
-      else if (s.ahead) step("Waiting for another song to finish…");
-      else step("Splitting the recording…", s.progress ? "Into drums, bass, vocals and everything else" : "The first time, this downloads the model (about 80 MB)", 0.05 + 0.8 * s.progress);
-    }
-    const get = async (name) => (await api(`jobs/${id}/${name}`)).arrayBuffer();
-    const tracks = await Promise.all(STEMS.map(async (name) => ({ ...demux(new Uint8Array(await get(`${name}.opus`))), name })));
-    return { tracks, bass: new Float32Array(await get("bass.listen")), other: new Float32Array(await get("other.listen")) };
-  } finally {
-    job = null;
-    fetch(`api/jobs/${id}`, { method: "DELETE" }).catch(() => {});
-  }
-}
+/** Splits or packs [[stem or "mix", bytes]]; resolves to {tracks, bass, other}. */
+const split = (files, check) => engine.split(files, { check, step });
 
 const TAGS = { jammyband_format_version: 2, jammyband_stems: "separated", jammyband_lossless: 0, jammyband_quality: "balanced", jammyband_selected_tab: 0 };
 
 async function fromPair({ name, bytes, read }, recording, check) {
-  step("Sending the recording…");
   const { tracks, ...listen } = await split([["mix", recording.bytes]], check);
   check();
   step("Lining up the chart…", "", 0.9);
@@ -173,8 +148,8 @@ $("save").onclick = () => {
 };
 $("again").onclick = $("cancel").onclick = () => {
   turn++;
-  if (job) fetch(`api/jobs/${job}`, { method: "DELETE" }).catch(() => {});
-  chart = audio = result = job = null;
+  engine.cancel();
+  chart = audio = result = null;
   slot("chart", null, "Guitar Pro or MIDI");
   slot("audio", null, "MP3, FLAC, M4A, WAV…");
   show("drop");

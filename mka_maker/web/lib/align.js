@@ -14,7 +14,7 @@ const SCALES = Array.from({ length: 46 }, (_, i) => 0.8 * (1.25 / 0.8) ** (i / 4
 
 // --- features ----------------------------------------------------------------
 
-function decimate(x, by) {
+export function decimate(x, by) {
   if (by === 1) return x;
   const half = by * 4, taps = new Float32Array(2 * half + 1);
   let sum = 0;

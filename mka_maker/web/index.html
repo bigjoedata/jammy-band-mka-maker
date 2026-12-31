@@ -15,11 +15,11 @@
     </div>
     <p id="hint">Drop both files here. Or drop a feedpak, which has everything in it.</p>
   </section>
-  <section id="working" hidden><h2></h2><div class="bar"><i></i></div><p></p><button id="cancel" class="plain">Cancel</button></section>
+  <section id="working" hidden><h2></h2><progress id="bar" max="1" value="0" aria-label="Progress"></progress><p></p><button id="cancel" class="plain">Cancel</button></section>
   <section id="done" hidden><h2></h2><p></p><button id="save" class="primary">Save the .mka</button><button id="again" class="plain">Make another</button></section>
   <p id="error" role="alert" hidden></p>
+  <p id="about"></p>
 </main>
-<footer><p id="device"></p><p>Files stay on the computer running MKA Maker, and are deleted once your song is made.</p></footer>
 <input id="file" type="file" multiple hidden>
 <script src="lib/vendor/alphaTab.min.js"></script>
 <script type="module" src="maker.js"></script>

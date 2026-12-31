@@ -17,7 +17,14 @@ Everything happens on your own computer. Nothing is uploaded, and the working
 copies are deleted once your song is made. Use recordings and charts you have
 the right to use.
 
-## Run it
+## Use it in your browser
+
+Nothing to install: **[jammyband.com/maker](https://jammyband.com/maker/)**. It's
+this same page, with your browser doing the splitting, so a song takes from one
+to several minutes depending on your computer. Run it yourself to use your
+graphics card fully, or to make a lot of songs.
+
+## Run it yourself
 
 It opens at <http://localhost:8420>. The first song downloads the Demucs model,
 about 80 MB.
@@ -36,13 +43,14 @@ so Docker there uses the processor only.
 
 ```bash
 git clone https://github.com/bigjoedata/jammy-band-mka-maker && cd jammy-band-mka-maker
-docker compose --profile cuda up     # NVIDIA
+docker compose --profile cuda up     # NVIDIA, GTX 16 series or newer
+TORCH=cu126 docker compose --profile cuda up   # older NVIDIA cards, such as a GTX 1050
 docker compose --profile rocm up     # AMD, on Linux
 docker compose --profile cpu up      # no graphics card
 ```
 
 - **NVIDIA** needs the [container toolkit](https://docs.nvidia.com/datacenter/cloud-native/container-toolkit/latest/install-guide.html).
-  For a card too old for CUDA 13, change `cu130` to `cu126` in `compose.yaml`.
+  On Unraid, install the Nvidia Driver plugin.
 - **AMD** may need `RENDER_GID=$(getent group render | cut -d: -f3)` in front.
 
 The bottom of the page says what is doing the splitting. If you expected a
@@ -55,7 +63,8 @@ The Mac command works, with ffmpeg installed your usual way. `MKA_MAKER_DEVICE`
 
 ## How well it works
 
-- **Speed.** A 3:38 song took 24 seconds in all on an M4 Mac.
+- **Speed.** For a 3:38 song, splitting took about 20 seconds on an M4 Mac and 35 on
+  an NVIDIA GTX 1050 Ti, using under 1 GB of the card's memory.
 - **Timing.** A recording with known bar times, played 4% faster than its MIDI
   file, came out with bars a median of 36 ms from the truth, 64 ms at worst. That
   one is synthesized; real recordings vary.
@@ -63,8 +72,8 @@ The Mac command works, with ffmpeg installed your usual way. `MKA_MAKER_DEVICE`
   found in the recording. A different version of the song is the usual reason.
 - **Splitting isn't perfect.** Expect a little of one instrument in another's track.
 
-It has been run on an Apple GPU. The NVIDIA and AMD images are built automatically,
-but nobody has tried them on real cards yet.
+It has been run on Apple and NVIDIA GPUs. The AMD image is built automatically, but
+nobody has tried it on a real card yet.
 
 ## The format is open
 
@@ -107,9 +116,9 @@ copied as it is, not compressed a second time. `mka-maker --help` lists the rest
 pip install -e ".[dev]" numpy && pytest
 ```
 
-Reading charts, lining them up and writing the file is the player's own code, in
-`mka_maker/web/lib`, which is why files from here and from the app agree.
-Don't edit it there: change it in the player, then run `tools/sync_player.py`.
+Everything in `mka_maker/web` is shared with the Jammy Band player and with
+jammyband.com, which is why files from all three agree. It's copied here from
+the player by a script, so please open an issue rather than a pull request for it.
 
 MIT. [alphaTab](https://alphatab.net), in `web/lib/vendor`, is MPL-2.0. The
 sample song is CC0; [docs/sample.md](docs/sample.md) says how it was made.

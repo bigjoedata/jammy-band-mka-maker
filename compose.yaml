@@ -13,7 +13,7 @@ services:
   cuda:
     <<: *maker
     profiles: [cuda]
-    build: { context: ., args: { TORCH: cu130 } }
+    build: { context: ., args: { TORCH: "${TORCH:-cu130}" } }
     deploy: { resources: { reservations: { devices: [{ driver: nvidia, count: 1, capabilities: [gpu] }] } } }
   rocm:
     <<: *maker

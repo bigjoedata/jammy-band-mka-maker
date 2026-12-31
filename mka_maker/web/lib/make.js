@@ -7,8 +7,8 @@
 // original would be off when the saved song was opened.
 import { midiChart, midiSong } from "./midi.js";
 import { demux, pcmTrack, sniff, tagsOf } from "./audio-in.js";
-import { buildSync, readChart } from "./chart.js";
-import { wrongSong } from "./align.js";
+import { addTechniques, buildSync, readChart } from "./chart.js";
+import { place, wrongSong } from "./align.js";
 import { SongError, parse } from "./mka.js";
 import { writeMka } from "./mka-write.js";
 import { isFeedpak, readFeedpak } from "./feedpak.js";
@@ -45,6 +45,10 @@ export const chartOf = (bytes, name) => (sniff(bytes) === "midi" ? midiChart(byt
 function named(song, name) {
   song.title ||= stem(name); // older saves can be missing one
   engraveTabs(song);
+  const tab = song.tabs[song.sync?.tab_index ?? 0];
+  if (song.sync && !song.sync.techniques && tab?.data && !tab.tex) {
+    try { addTechniques(song.sync, readChart(tab.data.slice())); } catch { /* plain notes, as before */ }
+  }
   return song;
 }
 
@@ -121,6 +125,8 @@ export async function findTiming(song, listen, remembered) {
 }
 
 function inWorker(message) {
+  // Not in a browser: MKA Maker's batch.mjs, with nothing to keep responsive.
+  if (typeof Worker === "undefined") return place(message.chart, message.bass, message.rest, { mixed: message.mixed });
   return new Promise((resolve, reject) => {
     const worker = new Worker(new URL("./align-worker.js", import.meta.url), { type: "module" });
     worker.onmessage = ({ data }) => { worker.terminate(); resolve(data); };

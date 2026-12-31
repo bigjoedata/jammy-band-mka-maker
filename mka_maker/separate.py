@@ -21,7 +21,12 @@ RATE = 44100
 MODEL = os.environ.get("MKA_MAKER_MODEL", "htdemucs")
 
 # Bits go where they are heard: see docs/mka-format.md.
-KBPS = {"bass": 48, "vocals": 64, "drums": 136, "other": 136}
+QUALITY = {
+    "compact": {"bass": 32, "vocals": 48, "drums": 88, "other": 88},
+    "balanced": {"bass": 48, "vocals": 64, "drums": 136, "other": 136},
+    "high": {"bass": 56, "vocals": 80, "drums": 188, "other": 188},
+    "lossless": None,  # FLAC
+}
 
 _lock = threading.Lock()
 _model = None
@@ -97,7 +102,7 @@ def separate(audio, progress=lambda done: None) -> dict:
 
 def encode(audio, path: Path, kbps: int | None) -> Path:
     """Write Opus at `kbps`, or FLAC for None."""
-    codec = ["-c:a", "flac"] if kbps is None else ["-c:a", "libopus", "-b:a", f"{kbps}k"]
+    codec = ["-c:a", "flac", "-sample_fmt", "s16"] if kbps is None else ["-c:a", "libopus", "-b:a", f"{kbps}k"]
     out = subprocess.run([ffmpeg_path(), "-v", "error", "-y", "-f", "f32le", "-ar", str(RATE), "-ac", "2", "-i", "-",
                           *codec, str(path)], input=audio.astype("float32").tobytes(), capture_output=True)
     if out.returncode:

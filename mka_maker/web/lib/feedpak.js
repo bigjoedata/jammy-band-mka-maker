@@ -4,6 +4,7 @@
 // tab is engraved here from the notes, on a quarter-beat grid.
 import { laneNames } from "./chart.js";
 import { feedpakWords } from "./lyrics.js";
+import { feedpakTechniques } from "./techniques.js";
 import { SongError } from "./mka.js";
 
 const text = new TextDecoder();
@@ -143,8 +144,8 @@ export async function readFeedpak(bytes) {
     const bass = /bass/i.test(`${a.id} ${name} ${a.type ?? ""}`) || offsets.length < 6;
     let tuning = openStrings(offsets, bass);
     const notes = [
-      ...(doc.notes ?? []).map((n) => ({ t: n.t, s: n.s, f: n.f, sus: n.sus || 0 })),
-      ...(doc.chords ?? []).flatMap((c) => (c.notes ?? []).map((n) => ({ t: c.t, s: n.s, f: n.f, sus: n.sus || 0 }))),
+      ...(doc.notes ?? []).map((n) => ({ t: n.t, s: n.s, f: n.f, sus: n.sus || 0, how: feedpakTechniques(n) })),
+      ...(doc.chords ?? []).flatMap((c) => (c.notes ?? []).map((n) => ({ t: c.t, s: n.s, f: n.f, sus: n.sus || 0, how: feedpakTechniques(n) }))),
     ].filter((n) => Number.isFinite(n.t) && n.f >= 0 && n.s >= 0 && n.s < offsets.length).sort((p, q) => p.t - q.t || p.s - q.s);
     // Converters often give a four-string bass six slots.
     if (bass && offsets.length === 6 && notes.every((n) => n.s < 4)) tuning = openStrings(offsets.slice(0, 4), true);
@@ -164,7 +165,7 @@ export async function readFeedpak(bytes) {
   const parts = charts.map((c, index) => ({
     index, label: `${c.name} (${c.bass ? "bass" : "guitar"}, ${c.tuning.length}-string)`, family: c.bass ? "bass" : "guitar",
     tuning: c.tuning, lanes: laneNames(c.tuning),
-    notes: c.notes.map((n) => [n.t, n.t + Math.max(0.12, n.sus), n.s, n.f, c.tuning[n.s] + n.f]),
+    notes: c.notes.map((n) => [n.t, n.t + Math.max(0.12, n.sus), n.s, n.f, c.tuning[n.s] + n.f, ...(n.how ? [n.how] : [])]),
   }));
   const stems = await pickStems(man.stems ?? [], read);
   return {
@@ -173,7 +174,7 @@ export async function readFeedpak(bytes) {
     lyrics: feedpakWords(await json(man.lyrics).catch(() => null)),
     tabs: [{ filename: "", mimetype: "text/x-alphatex", tex: engrave(charts, bars) }], selectedTab: 0,
     sync: {
-      version: 1, tab_index: 0, part_index: (parts.find((p) => p.family === "bass") ?? parts[0]).index, approximate: false, transpose: 0,
+      version: 1, techniques: true, tab_index: 0, part_index: (parts.find((p) => p.family === "bass") ?? parts[0]).index, approximate: false, transpose: 0,
       bars: bars.map((b, i) => [b.beats[0], b.end, i + 1, b.beats.length]), parts,
     },
   };

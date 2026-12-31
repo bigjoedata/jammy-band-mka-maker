@@ -9,7 +9,7 @@ import threading
 import webbrowser
 from pathlib import Path
 
-from . import __version__
+from . import __version__, batch
 from .check import check
 from .discover import find_jobs, output_name
 from .ffmpeg import ToolError, ffmpeg_path
@@ -34,6 +34,8 @@ def build_parser() -> argparse.ArgumentParser:
             "and its cover, without splitting or timing it."
         ),
         epilog=(
+            "To match a folder of charts to a folder of music, split and line up "
+            "every song: mka-maker batch --help. "
             "Give it a single file or a folder of song folders. With no -o, "
             "each .mka is written beside its source."
         ),
@@ -90,6 +92,13 @@ def _serve(args) -> int:
 
 
 def main(argv: list[str] | None = None) -> int:
+    argv = sys.argv[1:] if argv is None else argv
+    if argv[:1] == ["batch"]:
+        parser = argparse.ArgumentParser(
+            prog="mka-maker batch",
+            description="Match a folder of charts to a folder of music, and make a song file from every pair. Never replaces a file unless told to.")
+        batch.add_arguments(parser)
+        return batch.main(parser.parse_args(argv[1:]))
     args = build_parser().parse_args(argv)
     if args.check:
         return _check(args.inputs)

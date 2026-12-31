@@ -37,7 +37,7 @@ async function decode(files) {
   return out;
 }
 
-export async function split(files, { check, step }) {
+export async function split(files, { check, step, quality }) {
   step("Reading the recording…");
   const groups = new Map();
   for (const [name, bytes] of files) groups.set(name, [...(groups.get(name) ?? []), bytes]);
@@ -45,7 +45,7 @@ export async function split(files, { check, step }) {
   for (const [name, list] of groups) audio.set(name, (await decode(list)).map(int16));
   check();
   const frames = Math.max(...[...audio.values()].map((a) => a[0].length));
-  const listen = { bass: new Float32Array(frames), other: new Float32Array(frames) }, encoder = new StemEncoder();
+  const listen = { bass: new Float32Array(frames), other: new Float32Array(frames) }, encoder = new StemEncoder(quality);
   let at = 0;
   const keep = (stems) => {
     for (const name of ["bass", "other"]) { const [l, r] = stems[STEMS.indexOf(name)]; for (let i = 0; i < l.length; i++) listen[name][at + i] = (l[i] + r[i]) / 65536; }

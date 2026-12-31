@@ -80,13 +80,32 @@ not know it must not take it for a chart.
 
 ```
 { "version": 1, "tab_index": 0, "part_index": 2,
+  "techniques": true,            // notes say how they are played; optional
   "approximate": false,          // timing found, but not confidently
   "transpose": 0,                // semitones the record sits from the chart
   "bars":  [[start_s, end_s, printed_number, beats], ...],   // as played
   "parts": [{ "index", "label", "family", "tuning", "lanes",
-              "notes": [[start_s, end_s, lane, fret, midi], ...] }],
+              "notes": [[start_s, end_s, lane, fret, midi, how?], ...] }],
   "lyrics": [{ "start": s, "words": [[start_s, "syl"], [start_s, "la-ble "], ...] }] }
 ```
+
+`how` is there only for a note that is more than plucked and held, and holds only
+what applies. Skip any key you don't know.
+
+| key | value |
+| --- | --- |
+| `slide`, `legato` | the fret it slides to; `legato` if the arrival isn't picked, and that note then has `slid` |
+| `out`, `in` | 1 or -1: slides away up or down; is slid into from below or above |
+| `bend`, `whammy` | `[[at, semitones], ...]`, `at` from 0 to 1 through the note |
+| `vibrato`, `accent` | 1, or 2 for wide or heavy |
+| `hammer`, `pull`, `tap`, `lefttap`, `slap`, `pop` | true |
+| `palm`, `dead`, `ghost`, `staccato`, `ring`, `grace`, `fade`, `tremolo` | true |
+| `harmonic` | `natural`, `artificial`, `pinch`, `tap`, `semi` or `feedback` |
+| `trill` | the other fret |
+| `strum`, `roll` | `down` (towards the highest string) or `up`; `roll` if spread out |
+
+Files written without `techniques` have it added from their chart when Jammy Band
+opens them.
 
 Bars are in the order they are heard: a repeated bar appears once per pass and
 one the record skips is absent. Lane 0 is the lowest string. `lyrics` is

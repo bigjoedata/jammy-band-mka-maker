@@ -15,9 +15,18 @@
     </div>
     <p id="hint">Drop both files here. Or drop a feedpak, which has everything in it.</p>
   </section>
+  <label id="how">Sound quality
+    <select id="quality">
+      <option value="compact">Compact: smallest files, about 2 MB a minute</option>
+      <option value="balanced" selected>Balanced (recommended): about 3 MB a minute</option>
+      <option value="high">High: about 4 MB a minute</option>
+      <option value="lossless">Lossless: about 20 MB a minute</option>
+    </select>
+  </label>
   <section id="working" hidden><h2></h2><progress id="bar" max="1" value="0" aria-label="Progress"></progress><p></p><button id="cancel" class="plain">Cancel</button></section>
   <section id="done" hidden><h2></h2><p></p><button id="save" class="primary">Save the .mka</button><button id="again" class="plain">Make another</button></section>
   <p id="error" role="alert" hidden></p>
+  <section id="batch" hidden></section>
   <p id="about"></p>
 </main>
 <input id="file" type="file" multiple hidden>

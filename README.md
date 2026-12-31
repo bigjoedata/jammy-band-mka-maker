@@ -4,7 +4,7 @@ Turns a chart and a recording into one song file for [Jammy Band](https://jammyb
 with the drums, bass, vocals and everything else on separate tracks, so you can
 turn a part down and play it yourself.
 
-Drag in either of these, and save the `.mka` that comes out:
+Drag in either of these, or [point it at whole folders](#do-a-whole-folder), and save the `.mka` that comes out:
 
 - **A chart and a recording**: Guitar Pro (`.gp`, `.gpx`, `.gp3`–`.gp5`) or MIDI,
   plus an MP3, FLAC, M4A, WAV or anything else ffmpeg reads.
@@ -61,6 +61,74 @@ graphics card and it says "processor only", the container can't see it.
 The Mac command works, with ffmpeg installed your usual way. `MKA_MAKER_DEVICE`
 (`cuda`, `mps`, `cpu`) overrides what it picks.
 
+## Sound quality
+
+Pick one on the page, or with `--quality`. Each stem gets bits according to how
+much it needs: cymbals a lot, a bass guitar very little.
+
+| | size | for |
+| --- | --- | --- |
+| Compact | about 2 MB a minute | a phone that's nearly full |
+| **Balanced** (recommended) | about 3 MB a minute | almost everyone |
+| High | about 4 MB a minute | good headphones |
+| Lossless | about 20 MB a minute | keeping a master. Not on the website |
+
+The splitting itself is what limits how a stem sounds, so more than Balanced
+rarely helps.
+
+## Do a whole folder
+
+Point it at your charts and your music. It works out which belong together, and
+splits and lines up every pair.
+
+```bash
+mka-maker batch --charts ~/Charts --music ~/Music --out ~/Songs --dry-run   # look first
+mka-maker batch --charts ~/Charts --music ~/Music --out ~/Songs
+mka-maker batch --feedpaks ~/Feedpaks --out ~/Songs
+```
+
+**It never replaces a file in the output folder**, whatever made it, unless you add
+`--overwrite`. Songs already there are skipped before any work is done, so you can
+stop it and run the same command later to carry on. Your charts and music are only read.
+
+The page can do the same, under **Do a whole folder**.
+
+| option | default | |
+| --- | --- | --- |
+| `--dry-run` | off | show the matches and write nothing |
+| `--quality` | `balanced` | see above |
+| `--match` | 80 | how alike the names must be, out of 100 |
+| `--fit` | 50 | percent of the chart that must be found in the recording |
+| `--any-artist` | off | match on title and length alone |
+| `--limit N` | none | stop after N songs |
+| `--overwrite` | off | replace files already there |
+
+**How it matches.** Titles and artists come from the recording's tags, then its
+name, then its folders. Spelling, accents, "Marley, Bob" and "(2011 Remaster)" don't
+get in the way, but the artist has to agree: plenty of songs share a title. If no
+artist is given on one side, a match scores 75 at most, so it needs `--match 75`. A
+chart beside its recording, with the same name, always matches.
+Next, the chart has to last about as long as the recording. Then up to three of the best
+charts are lined up with it, and the one that fits is used, or none.
+
+Each run leaves a report in the output folder, a `.csv` saying what became of every
+song and why. Check the ones that say "only 80 of 120 bars found".
+
+Expect around half a minute a song on an M4 Mac. Outside Docker, and without the
+`split` extra, it also needs [Node.js](https://nodejs.org) 20.19 or newer.
+
+**In Docker**, set the folders and use their names inside the container:
+
+```bash
+mkdir -p ~/Songs
+export CHARTS=~/Charts MUSIC=~/Music SONGS=~/Songs
+docker compose --profile cuda run --rm cuda \
+  mka-maker batch --charts /charts --music /music --out /songs
+```
+
+If it can't write to `/songs`, that folder belongs to another user. Add
+`--user "$(id -u):$(id -g)" -e HOME=/tmp -e TORCH_HOME=/tmp/models` after `--rm`.
+
 ## How well it works
 
 - **Speed.** For a 3:38 song, splitting took about 20 seconds on an M4 Mac and 35 on
@@ -97,7 +165,7 @@ Drunken Sailor.mka
 It exits with an error if something is wrong with the file, so other tools can
 test against it.
 
-## Packing a whole folder
+## Packing without splitting
 
 Given files or folders, it packs without the page. This doesn't split or time
 anything, so it needs only ffmpeg, and Jammy Band does those on opening.

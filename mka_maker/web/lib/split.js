@@ -146,15 +146,19 @@ export class Splitter {
 
 // --- keeping the result ------------------------------------------------------
 
-// Bits go where they are heard (docs/mka-format.md, "Balanced").
-const BITRATE = { drums: 136000, bass: 48000, other: 136000, vocals: 64000 };
+// Bits go where they are heard (docs/mka-format.md).
+const KBPS = {
+  compact: { drums: 88, bass: 32, other: 88, vocals: 48 },
+  balanced: { drums: 136, bass: 48, other: 136, vocals: 64 },
+  high: { drums: 188, bass: 56, other: 188, vocals: 80 },
+};
 const FRAME = 960; // 20 ms
 
 export const canEncode = () => typeof AudioEncoder !== "undefined";
 
 /** Four Opus encoders fed as stretches finish; compressed audio only is held. */
 export class StemEncoder {
-  constructor() {
+  constructor(quality = "balanced") {
     this.at = 0;
     this.error = null;
     this.tracks = STEMS.map((name) => {
@@ -168,7 +172,7 @@ export class StemEncoder {
         },
         error: (e) => { this.error = e; },
       });
-      encoder.configure({ codec: "opus", sampleRate: 48000, numberOfChannels: 2, bitrate: BITRATE[name], opus: { frameDuration: 20000 } });
+      encoder.configure({ codec: "opus", sampleRate: 48000, numberOfChannels: 2, bitrate: 1000 * KBPS[quality][name], opus: { frameDuration: 20000 } });
       return { track, encoder };
     });
   }

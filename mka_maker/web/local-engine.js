@@ -15,8 +15,8 @@ const api = async (path, options) => {
 };
 
 export async function about() {
-  const { canSplit, device } = await (await api("info")).json();
-  return { text: `${canSplit ? `Splitting recordings with: ${device}.` : "Demucs isn't installed, so recordings can't be split into parts."} Files stay on the computer running MKA Maker, and are deleted once your song is made.` };
+  const { canSplit, device, batch } = await (await api("info")).json();
+  return { local: true, batch, text: `${canSplit ? `Splitting recordings with: ${device}.` : "Demucs isn't installed, so recordings can't be split into parts."} Files stay on the computer running MKA Maker, and are deleted once your song is made.` };
 }
 
 export function cancel() {
@@ -24,10 +24,10 @@ export function cancel() {
   job = null;
 }
 
-export async function split(files, { check, step }) {
+export async function split(files, { check, step, quality }) {
   step("Reading the recording…");
   const parts = files.map(([name, b]) => `${name}:${b.length}`).join(",");
-  const { id } = await (await api(`jobs?parts=${parts}`, { method: "POST", body: new Blob(files.map((f) => f[1])) })).json();
+  const { id } = await (await api(`jobs?quality=${quality}&parts=${parts}`, { method: "POST", body: new Blob(files.map((f) => f[1])) })).json();
   job = id;
   let began = 0;
   try {
@@ -47,7 +47,7 @@ export async function split(files, { check, step }) {
       }
     }
     const get = async (name) => (await api(`jobs/${id}/${name}`)).arrayBuffer();
-    const tracks = await Promise.all(STEMS.map(async (name) => ({ ...demux(new Uint8Array(await get(`${name}.opus`))), name })));
+    const tracks = await Promise.all(STEMS.map(async (name) => ({ ...demux(new Uint8Array(await get(`${name}.audio`))), name })));
     return { tracks, bass: new Float32Array(await get("bass.listen")), other: new Float32Array(await get("other.listen")) };
   } finally {
     if (job === id) cancel();

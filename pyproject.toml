@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "mka-maker"
-version = "0.2.0"
+version = "0.3.0"
 description = "Turn a chart and a recording into one .mka song file for Jammy Band"
 readme = "README.md"
 requires-python = ">=3.10"
@@ -14,7 +14,7 @@ license = { text = "MIT" }
 dependencies = []
 
 [project.optional-dependencies]
-split = ["demucs>=4.1", "torch>=2.4", "numpy"]
+split = ["demucs>=4.1", "torch>=2.4", "numpy", "nodejs-wheel-binaries>=22"]
 dev = ["pytest>=7"]
 
 [project.scripts]

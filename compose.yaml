@@ -3,7 +3,13 @@
 # docker compose --profile rocm up      AMD, on Linux
 x-maker: &maker
   ports: ["127.0.0.1:8420:8420"]   # this computer only
-  volumes: ["models:/models"]
+  # For doing whole folders. The two you give it can't be changed from inside.
+  volumes:
+    - models:/models
+    - ${CHARTS:-./charts}:/charts:ro
+    - ${MUSIC:-./music}:/music:ro
+    - ${SONGS:-./songs}:/songs
+  environment: { MKA_MAKER_BATCH: "1" }
 
 services:
   cpu:

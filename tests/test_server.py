@@ -50,12 +50,12 @@ def test_a_recording_comes_back_as_four_parts_and_is_then_forgotten(base, tone_f
     job, state = run(base, f"mix:{len(song)}", song)
     assert state["state"] == "done"
     for stem in separate.STEMS:
-        assert call(f"{base}/api/jobs/{job}/{stem}.opus")[:4] == b"OggS"
+        assert call(f"{base}/api/jobs/{job}/{stem}.audio")[:4] == b"OggS"
     listen = np.frombuffer(call(f"{base}/api/jobs/{job}/bass.listen"), np.float32)
     assert abs(len(listen) - 2 * server.LISTEN_RATE) < 50
     folder = server.Path(server.tempfile.gettempdir())
     call(f"{base}/api/jobs/{job}", method="DELETE")
-    assert refused(f"{base}/api/jobs/{job}/bass.opus") == 404
+    assert refused(f"{base}/api/jobs/{job}/bass.audio") == 404
     assert folder.exists()
 
 

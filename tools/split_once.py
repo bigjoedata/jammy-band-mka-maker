@@ -22,6 +22,6 @@ while (state := json.loads(call(f"jobs/{job}")))["state"] in ("waiting", "workin
 if state["state"] != "done":
     sys.exit(state["error"])
 for name in ("drums", "bass", "other", "vocals"):
-    print(name, len(call(f"jobs/{job}/{name}.opus")), "bytes")
+    print(name, len(call(f"jobs/{job}/{name}.audio")), "bytes")
 call(f"jobs/{job}", method="DELETE")
 print(f"{time.time() - start:.0f} s")

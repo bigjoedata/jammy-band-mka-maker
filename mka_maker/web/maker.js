@@ -2,11 +2,11 @@
 // places: MKA Maker on someone's computer, where a server splits the audio
 // (local-engine.js), and jammyband.com/maker, where the browser does it
 // (browser-engine.js). The rest is the Jammy Band player's own code, in lib/.
-import { sniff, tagsOf } from "./lib/audio-in.js";
-import { isFeedpak, readFeedpak } from "./lib/feedpak.js";
-import { chartOf, findTiming, packageSong, stem } from "./lib/make.js";
-import { SongError, parse } from "./lib/mka.js";
-import { writeMka } from "./lib/mka-write.js";
+import { sniff } from "./lib/audio-in.js";
+import { isFeedpak } from "./lib/feedpak.js";
+import { chartOf } from "./lib/make.js";
+import { SongError } from "./lib/mka.js";
+import { fromFeedpak, fromPair } from "./recipes.js";
 
 const hosted = Boolean(document.querySelector('meta[name="split"]'));
 const engine = await import(hosted ? "./browser-engine.js" : "./local-engine.js");
@@ -15,9 +15,11 @@ const { Refused } = engine;
 const $ = (id) => document.getElementById(id);
 let chart = null, audio = null, turn = 0, result = null;
 
-engine.about().then(({ text, blocked }) => {
+engine.about().then(({ text, blocked, local, batch }) => {
+  if (!local) $("quality").querySelector("[value=lossless]").remove();
+  if (batch) import("./batch-page.js").then((page) => page.start());
   $("about").textContent = text;
-  if (blocked) { $("drop").hidden = true; fail(new Refused(blocked)); }
+  if (blocked) { $("drop").hidden = $("how").hidden = true; fail(new Refused(blocked)); }
 }).catch(fail);
 
 // --- choosing files ------------------------------------------------------------
@@ -32,7 +34,7 @@ async function take(files) {
   try {
     for (const f of files) {
       const bytes = new Uint8Array(await f.arrayBuffer()), kind = bytes.length > 32 ? sniff(bytes) : null;
-      if (kind === "zip" && isFeedpak(bytes)) return run((check) => fromFeedpak(bytes, check));
+      if (kind === "zip" && isFeedpak(bytes)) return run((how) => fromFeedpak(bytes, how));
       if (kind === "zip" || kind === "chart" || kind === "midi") chart = { name: f.name, bytes, read: chartOf(bytes, f.name) };
       else if (kind === "audio" || /^(audio|video)\//.test(f.type)) audio = { name: f.name, bytes };
       else throw new SongError(kind === "mka" ? "That's already an .mka." : `${f.name} isn't a chart, a recording or a feedpak.`);
@@ -40,7 +42,7 @@ async function take(files) {
   } catch (e) { fail(e); }
   slot("chart", chart, "Guitar Pro or MIDI");
   slot("audio", audio, "MP3, FLAC, M4A, WAV…");
-  if (chart && audio) run((check) => fromPair(chart, audio, check));
+  if (chart && audio) run((how) => fromPair(chart, audio, how));
 }
 
 for (const id of ["chart", "audio"]) $(id).onclick = () => $("file").click();
@@ -57,7 +59,7 @@ function step(title, note = "", done = 0) {
   $("bar").value = done;
 }
 
-function show(which) { for (const id of ["drop", "working", "done"]) $(id).hidden = id !== which; }
+function show(which) { for (const id of ["drop", "working", "done"]) $(id).hidden = id !== which; $("how").hidden = which !== "drop"; }
 
 class Stopped extends Error {}
 
@@ -66,7 +68,8 @@ async function run(make) {
   show("working");
   step("Starting…");
   try {
-    result = await make(() => { if (mine !== turn) throw new Stopped(); });
+    const check = () => { if (mine !== turn) throw new Stopped(); }, quality = $("quality").value;
+    result = await make({ check, step, quality, split: (files) => engine.split(files, { check, step, quality }) });
     if (mine !== turn) return;
     $("done").querySelector("h2").textContent = result.title;
     $("done").querySelector("p").textContent = result.note;
@@ -83,60 +86,6 @@ function fail(e) {
   if (!(e instanceof SongError || e instanceof Refused)) console.error(e);
   $("error").textContent = e instanceof SongError || e instanceof Refused ? e.message : "Something went wrong making that song.";
   $("error").hidden = false;
-}
-
-/** Splits or packs [[stem or "mix", bytes]]; resolves to {tracks, bass, other}. */
-const split = (files, check) => engine.split(files, { check, step });
-
-const TAGS = { jammyband_format_version: 2, jammyband_stems: "separated", jammyband_lossless: 0, jammyband_quality: "balanced", jammyband_selected_tab: 0 };
-
-async function fromPair({ name, bytes, read }, recording, check) {
-  const { tracks, ...listen } = await split([["mix", recording.bytes]], check);
-  check();
-  step("Lining up the chart…", "", 0.9);
-  const tags = tagsOf(recording.bytes), [, byName, called] = /^(.+?) - (.+)$/.exec(stem(recording.name)) ?? [];
-  const parts = {
-    title: tags.title || read.title.trim() || called || stem(recording.name) || "Untitled",
-    artist: tags.artist || read.artist.trim() || byName || "",
-    seconds: Math.max(...tracks.map((t) => t.seconds)), tracks,
-    attachments: [{ filename: name, mimetype: read.tex ? "audio/midi" : "application/x-guitar-pro", data: bytes }],
-    tags: { ...TAGS, jammyband_source: recording.name, jammyband_part_index: read.bass?.index ?? 0, jammyband_tab_filename: name },
-  };
-  const song = parse(await new Blob(writeMka(parts)).arrayBuffer());
-  song.unsaved = parts;
-  song.sync = (await findTiming(song, listen)).sync;
-  check();
-  return finished(song, read.order.length);
-}
-
-async function fromFeedpak(bytes, check) {
-  step("Reading the feedpak…");
-  const song = await readFeedpak(bytes);
-  const files = Object.entries(song.stems).flatMap(([name, s]) => s.files.map((f) => [name, f]));
-  const { tracks } = await split(files, check);
-  check();
-  // The tab was engraved from the notes; as Guitar Pro, any reader can open it.
-  const at = window.alphaTab, settings = new at.Settings(), importer = new at.importer.AlphaTexImporter();
-  importer.initFromString(song.tabs[0].tex, settings);
-  const score = importer.readScore(), filename = `${[song.artist, song.title].filter(Boolean).join(" - ").replace(/[\\/:*?"<>|]/g, "_")}.gp`;
-  score.title = song.title;
-  score.artist = song.artist;
-  if (song.lyrics?.length) song.sync.lyrics = song.lyrics;
-  song.unsaved = {
-    title: song.title, artist: song.artist, seconds: Math.max(...tracks.map((t) => t.seconds)), tracks,
-    attachments: [{ filename, mimetype: "application/x-guitar-pro", data: new at.exporter.Gp7Exporter().export(score, settings) }],
-    tags: { ...TAGS, jammyband_source: "feedpak", jammyband_part_index: song.sync.part_index, jammyband_tab_filename: filename },
-  };
-  return finished(song, song.sync.bars.length);
-}
-
-function finished(song, bars) {
-  const { sync } = song, found = sync.bars.length, few = found < 0.9 * bars;
-  return {
-    title: song.title, blob: packageSong(song),
-    name: `${[song.artist, song.title].filter(Boolean).join(" - ").replace(/[\\/:*?"<>|\n]/g, "_").slice(0, 120)}.mka`,
-    note: `${few ? `Only ${found} of the chart's ${bars} bars were found in the recording.${found < 0.5 * bars ? " Is this the right chart for it?" : ""}` : `All set: ${found} bars lined up.`}${sync.approximate ? " The timing is a best guess, so give it a listen." : ""}`,
-  };
 }
 
 $("save").onclick = () => {

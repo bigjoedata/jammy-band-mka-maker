@@ -4,6 +4,7 @@
 // parsing, so anything it can draw can be read.
 import { moveLines } from "./lyrics.js";
 import { SongError } from "./mka.js";
+import { leaving, settle, techniquesOf } from "./techniques.js";
 
 export const QUARTER = 960;
 const GUITAR = [40, 45, 50, 55, 59, 64];
@@ -50,10 +51,11 @@ function readPart(track, index) {
             const fret = Math.max(0, note.fret); // -1 marks a dead note
             const key = v * 16 + note.string, held = ringing.get(key);
             if (note.isTieDestination && held) {
+              leaving(held.how, note, start - held.start);
               held.duration = start + beat.playbackDuration - held.start;
               continue;
             }
-            const made = { start, duration: beat.playbackDuration, midi: note.realValue + fret - note.fret, lane: note.string - 1, fret, bar: bar.index + 1 };
+            const made = { start, duration: beat.playbackDuration, midi: note.realValue + fret - note.fret, lane: note.string - 1, fret, bar: bar.index + 1, how: techniquesOf(note) };
             ringing.set(key, made);
             notes.push(made);
           }
@@ -61,6 +63,7 @@ function readPart(track, index) {
       });
     }
   }
+  for (const x of notes) x.how = settle(x.how, x.duration);
   notes.sort((a, b) => a.start - b.start);
   let tuning = strings;
   // A bass left on the editor's default guitar strings: the frets are right,
@@ -169,6 +172,18 @@ export function perform(chart, bytes) {
   return { sync: buildSync({ ...chart, order }, { bars, trusted: true, transpose: 0 }), band: { parts, duration: end + 1.5 } };
 }
 
+/** Songs saved before timing kept techniques: the same notes, read again from
+    the chart, on the bars already found. */
+export function addTechniques(sync, chart) {
+  const again = buildSync({ ...chart, order: sync.bars.map((b) => b[2]) },
+    { bars: sync.bars.map(([start, end], index) => ({ index, start, end })), trusted: true, transpose: 0 });
+  for (const part of sync.parts) {
+    const found = again.parts.find((p) => p.index === part.index);
+    if (found?.notes.length === part.notes.length) part.notes = found.notes;
+  }
+  sync.techniques = true;
+}
+
 /** The sync document package/sync.py writes, from a placement made here. */
 export function buildSync(chart, placed, tabIndex = 0) {
   const r = (v) => Math.round(v * 1e4) / 1e4;
@@ -181,14 +196,14 @@ export function buildSync(chart, placed, tabIndex = 0) {
       const bar = chart.bars[chart.order[index] - 1], span = end - start;
       for (const x of byBar.get(bar.number) ?? []) {
         const at = start + ((x.start - bar.start) / bar.length) * span;
-        notes.push([r(at), r(at + Math.max(0.05, (x.duration / bar.length) * span)), x.lane, x.fret, x.midi]);
+        notes.push([r(at), r(at + Math.max(0.05, (x.duration / bar.length) * span)), x.lane, x.fret, x.midi, ...(x.how ? [x.how] : [])]);
       }
     }
     notes.sort((a, b) => a[0] - b[0]);
     return { index: p.index, label: p.label, family: p.family, ...(p.suggested && { suggested: true }), tuning: p.tuning, lanes: laneNames(p.tuning), notes };
   });
   return {
-    version: 1, tab_index: tabIndex,
+    version: 1, techniques: true, tab_index: tabIndex,
     part_index: chart.bass ? chart.bass.index : parts[0]?.index ?? 0,
     approximate: !placed.trusted, transpose: placed.transpose,
     bars: played.map(({ index, start, end }) => [r(start), r(end), chart.order[index], chart.bars[chart.order[index] - 1].beats]),

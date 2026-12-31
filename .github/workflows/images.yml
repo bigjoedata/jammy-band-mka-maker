@@ -26,5 +26,13 @@ jobs:
           df -h /
       - if: matrix.torch == 'cpu'
         run: python3 tools/split_once.py "samples/Twelve Bar Blues in E/Twelve Bar Blues in E.flac"
+      - if: matrix.torch == 'cpu'
+        run: |
+          mkdir -m 777 songs
+          batch() { docker run --rm -v "$PWD/samples:/music:ro" -v "$PWD/songs:/songs" mka-maker mka-maker batch --charts /music --music /music --out /songs; }
+          batch | tee /dev/stderr | grep "1 made"
+          sum=$(md5sum songs/*.mka)
+          batch | tee /dev/stderr | grep "1 skipped"
+          test "$sum" = "$(md5sum songs/*.mka)"
       - if: always()
         run: docker logs maker

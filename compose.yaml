@@ -1,0 +1,26 @@
+# docker compose --profile cpu up       any computer
+# docker compose --profile cuda up      NVIDIA, with its container toolkit
+# docker compose --profile rocm up      AMD, on Linux
+x-maker: &maker
+  ports: ["127.0.0.1:8420:8420"]   # this computer only
+  volumes: ["models:/models"]
+
+services:
+  cpu:
+    <<: *maker
+    profiles: [cpu]
+    build: { context: ., args: { TORCH: cpu } }
+  cuda:
+    <<: *maker
+    profiles: [cuda]
+    build: { context: ., args: { TORCH: cu130 } }
+    deploy: { resources: { reservations: { devices: [{ driver: nvidia, count: 1, capabilities: [gpu] }] } } }
+  rocm:
+    <<: *maker
+    profiles: [rocm]
+    build: { context: ., args: { TORCH: rocm7.2 } }
+    devices: ["/dev/kfd", "/dev/dri"]
+    group_add: ["video", "${RENDER_GID:-render}"]
+
+volumes:
+  models:

@@ -1,0 +1,30 @@
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "mka-maker"
+version = "0.2.0"
+description = "Turn a chart and a recording into one .mka song file for Jammy Band"
+readme = "README.md"
+requires-python = ">=3.10"
+license = { text = "MIT" }
+# None needed to pack or check files: ffmpeg does that. Splitting a recording
+# into parts needs the "split" extra.
+dependencies = []
+
+[project.optional-dependencies]
+split = ["demucs>=4.1", "torch>=2.4", "numpy"]
+dev = ["pytest>=7"]
+
+[project.scripts]
+mka-maker = "mka_maker.cli:main"
+
+[tool.setuptools]
+packages = ["mka_maker"]
+
+[tool.setuptools.package-data]
+mka_maker = ["web/*", "web/lib/*", "web/lib/vendor/*"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]

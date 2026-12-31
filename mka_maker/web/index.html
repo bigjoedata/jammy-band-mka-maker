@@ -1,0 +1,27 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Jammy Band MKA Maker</title>
+<link rel="icon" href="icon.png"><link rel="stylesheet" href="style.css">
+</head>
+<body>
+<header><img src="icon.png" width="64" height="64" alt=""><div><h1>MKA Maker</h1><p>Turn a chart and a recording into one song file for Jammy Band.</p></div></header>
+<main>
+  <section id="drop">
+    <div class="slots">
+      <button id="chart" class="slot"><b>Chart</b><span>Guitar Pro or MIDI</span></button>
+      <button id="audio" class="slot"><b>Recording</b><span>MP3, FLAC, M4A, WAV…</span></button>
+    </div>
+    <p id="hint">Drop both files here. Or drop a feedpak, which has everything in it.</p>
+  </section>
+  <section id="working" hidden><h2></h2><div class="bar"><i></i></div><p></p><button id="cancel" class="plain">Cancel</button></section>
+  <section id="done" hidden><h2></h2><p></p><button id="save" class="primary">Save the .mka</button><button id="again" class="plain">Make another</button></section>
+  <p id="error" role="alert" hidden></p>
+</main>
+<footer><p id="device"></p><p>Files stay on the computer running MKA Maker, and are deleted once your song is made.</p></footer>
+<input id="file" type="file" multiple hidden>
+<script src="lib/vendor/alphaTab.min.js"></script>
+<script type="module" src="maker.js"></script>
+</body>
+</html>

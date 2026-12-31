@@ -1,0 +1,31 @@
+name: test
+on: [push, pull_request]
+jobs:
+  tests:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: { python-version: "3.12" }
+      - run: sudo apt-get update && sudo apt-get install -y ffmpeg
+      - run: pip install -e ".[dev]" numpy
+      - run: pytest
+  image:
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix: { torch: [cpu, cu130, rocm7.2] }
+    steps:
+      - uses: actions/checkout@v4
+      # The GPU builds of PyTorch are bigger than what a runner has free.
+      - run: sudo rm -rf /usr/share/dotnet /usr/local/lib/android /opt/ghc /opt/hostedtoolcache/CodeQL
+      - run: docker build -t mka-maker --build-arg TORCH=${{ matrix.torch }} .
+      - run: |
+          docker run -d --name maker -p 8420:8420 mka-maker
+          for i in $(seq 60); do curl -sf localhost:8420/api/info && break; sleep 2; done
+          curl -sf localhost:8420/api/info | grep '"canSplit": true'
+          docker image ls mka-maker
+      - if: matrix.torch == 'cpu'
+        run: python3 tools/split_once.py "samples/Twelve Bar Blues in E/Twelve Bar Blues in E.flac"
+      - if: always()
+        run: docker logs maker

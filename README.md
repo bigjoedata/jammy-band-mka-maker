@@ -10,6 +10,9 @@ Drag in either of these, and save the `.mka` that comes out:
   plus an MP3, FLAC, M4A, WAV or anything else ffmpeg reads.
 - **A feedpak**, which already has the separate tracks and the notes in it.
 
+The result opens in Jammy Band on a phone, a tablet or the web. The Mac app shows
+only `.gp3`, `.gp4` and `.gp5` charts so far, so use one of those if you need it there.
+
 Everything happens on your own computer. Nothing is uploaded, and the working
 copies are deleted once your song is made. Use recordings and charts you have
 the right to use.

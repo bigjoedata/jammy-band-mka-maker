@@ -46,7 +46,7 @@ future reordering.
 
 **Mixdown** (`jammyband_stems=mix`) — one track titled `mix`, the song as it
 came. This is what [Jammy Band MKA Maker](https://github.com/bigjoedata/jammy-band-mka-maker)
-produces from an ordinary MP3 or FLAC, where no separation has happened.
+writes when it packs a folder without separating it.
 Jammy Band on the Mac separates such a file on first open (and remembers the
 result); saving it there writes the separated shape. The phone app writes this
 shape when it could not separate the song; where it can, it writes the
@@ -96,6 +96,9 @@ from a chart that gave none. `package/sync.py`
 writes it on the Mac, `mobile/web/chart.js` on a phone.
 `tools/add_sync.py OUTDIR Saves/*.mka` adds it to copies of older saves; without
 it the phone works it out itself on first open, in a few seconds.
+
+Jammy Band on a phone or in a browser reads every kind of chart above. On the Mac it
+reads only .gp3, .gp4 and .gp5 so far.
 
 Attachment order is stable, which is what makes `jammyband_selected_tab`'s index
 meaningful.
